@@ -58,5 +58,5 @@ python3 tools/subtranslate/subtranslate.py subs.srt --from en --to es -o subs.es
 
 ## Support
 
-Support email: g9ammar@gmail.com
+Support email: g9rebelboy@gmail.com
 Product page: https://polar.sh/miloforge
