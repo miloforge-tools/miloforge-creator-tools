@@ -1,0 +1,5 @@
+argostranslate
+ctranslate2
+sentencepiece
+# language packages downloaded per pair at first use
+# dubbing uses VoiceForge/Kokoro setup

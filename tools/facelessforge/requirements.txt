@@ -1,0 +1,3 @@
+Pillow
+# system: ffmpeg, ffprobe
+# voice: uses VoiceForge/Kokoro setup (see ../voiceforge)

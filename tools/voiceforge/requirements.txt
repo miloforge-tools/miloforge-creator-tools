@@ -1,0 +1,4 @@
+kokoro-onnx
+soundfile
+# model files (not in repo, download separately): models/kokoro-v1.0.onnx, models/voices-v1.0.bin
+# system: espeak-ng (phonemizer dependency - GPL-3.0, see LICENCES.md)
