@@ -31,3 +31,10 @@ Sources searched live:
 - `underdog` — laughed at → fails → wins (barber/racing/car-paint type)
 - `karma` — selfish act returns on maker, emotional turn
 - `explainer` — everyday detail, one object, three beats, loop ending
+
+## v3 research (2 Jan 2027): variety + monetization risk
+- Viral hits measured (Faceless3D, 10 shorts, 9 = 1.9-36M views; Revid/RicksClips 15 shorts = 167M, ~60-65s, ~220 words): odd act in second 1, something to lose, first test fails, answer after ~2/3, no outro. That is a *genre*, not a script to copy.
+- YouTube inauthentic-content policy (renamed from repetitious content 15 Jul 2025; clarified 2026): content must be original/authentic, "not mass-produced, generic, repetitive". Explicitly not monetizable: "templated storylines", AI content from "generic or unoriginal templates giving the impression of mass production", characters "in the same situation over and over again with the same outcome". Review is channel-level.
+- Allowed: AI visualising "a unique character and narrative you invented"; same intro/outro if bulk differs. Realistic AI needs disclosure; disclosure alone does not hurt earnings.
+- Conclusion for this channel: fixed main character is fine (brand), but every episode must differ in archetype, hook type, location, cast, emotion and payoff — not just the object broken. ScriptForge v3 rotates 12 archetypes / 12 hook types, plans 50 x 60s episodes, and scores repetition risk (max 45, avg 1.8 in the shipped plan; >60 = rework).
+- Sources: faceless3d.com/guides/how-to-go-viral-on-shorts, revid.ai/true-story-cartoon-shorts, YouTube channel monetization policies via mimoaitools.com / influencermetric.com / logicspine.com summaries (read 2 Jan 2027).

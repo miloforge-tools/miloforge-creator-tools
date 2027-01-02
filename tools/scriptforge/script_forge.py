@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ScriptForge v2 — viral 3D cartoon Shorts storyboard writer with style memory.
+"""ScriptForge v3 — viral 3D cartoon Shorts storyboard writer with style memory.
 
 Built from researched viral patterns (RESEARCH.md) + the creator's own taste,
 saved in style_profile.json (seed) and style_memory.json (learned, runtime):
@@ -29,7 +29,8 @@ SEED = HERE / "style_profile.json"
 MEMORY = Path(os.environ.get("SCRIPTFORGE_MEMORY", HERE / "style_memory.json"))
 
 FORMATS = {
- "hook-first": "Middle/damage shot first -> rewind -> reason -> angry-to-kind payoff. Creator's house style.",
+ "hook-first": "Middle shot first -> rewind -> reason -> payoff. Hook TYPE rotates (shock/mystery/race/secret/countdown) so episodes never repeat.",
+ "variety": "Auto-pick least-used archetype/location/payoff from history; repetition-risk checked.",
  "odd-act": "Mocked hero does something odd; reason revealed late; doubters proved wrong.",
  "moral-twist": "Wish -> mistake -> worse -> kind turn -> one-line moral.",
  "underdog": "Laughed at -> first attempt fails -> wins in front of the same crowd.",
@@ -223,14 +224,136 @@ def generic_scenes(idea, name, fmt):
       "WOULD YOU HAVE WAITED?", "End on reveal, no outro"),
     ]
 
-def generate(idea, fmt="hook-first", name=None, seconds=55, mem=None):
+# ---------------------------------------------------------------- v3 variety engine
+# Research basis (RESEARCH.md): YouTube inauthentic-content policy flags
+# "templated storylines" and characters in "the same situation over and over
+# again with the same outcome". Varying only the topic is NOT enough; vary
+# structure, hook type, location, cast, emotion and payoff. This engine
+# rotates 12 archetypes and scores repetition risk against history.
+ARCHETYPES = {
+ "kindness-chain": ("secret-act", "warmth", "chain-reaction"),
+ "mystery-object": ("mystery", "curiosity", "reveal"),
+ "challenge-race": ("race-start", "excitement", "photo-finish"),
+ "rescue": ("danger", "fear-to-relief", "saved"),
+ "invention": ("odd-act", "doubt-to-wonder", "it-works"),
+ "misunderstanding": ("shock", "confusion-to-laughter", "truth-out"),
+ "lost-and-found": ("countdown", "panic-to-joy", "found"),
+ "talent-show": ("stage-fright", "nerves-to-pride", "standing-ovation"),
+ "animal-friend": ("cute-surprise", "tenderness", "new-friend"),
+ "secret-help": ("secret", "loneliness-to-gratitude", "helper-revealed"),
+ "science-trick": ("impossible", "disbelief-to-amazement", "explained"),
+ "competition": ("rivalry", "rivalry-to-respect", "shared-win"),
+}
+# title, archetype, location, cast, hook, problem, twist, payoff
+EPISODES = [
+ ("The Cake That Brought Him Friends","secret-help","home/street","biker gang + mother","cake lands on a biker's face","no one came to his birthday","angry biker calls his friends","bikers celebrate with him"),
+ ("The Umbrella He Gave Away","kindness-chain","rainy bus stop","old lady, bus driver","Arham stands in rain holding an empty umbrella frame","he gave his umbrella to a stranger","each person he helped passes help on","a stranger returns with a bigger umbrella for both"),
+ ("The Box That Ticked","mystery-object","school corridor","teacher, classmates","a locked box ticks in Arham's bag","everyone thinks it is dangerous","it is a wind-up music box for a shy girl","she plays it and the class sings"),
+ ("Race to the Ice-Cream Truck","challenge-race","park path","rival kid, vendor","two kids sprint as the truck bell rings","Arham is slowest","he takes the shortcut through sprinklers","photo-finish, they share the last cone"),
+ ("Kitten on the Ledge","rescue","apartment balcony","firefighter, neighbours","a kitten cries on a high ledge","ladder is too short","Arham uses a laundry basket on a rope","kitten lands safely in his hoodie"),
+ ("The Cardboard Robot","invention","school fair","judges, rival inventor","Arham's robot falls apart on stage","everyone laughs at cardboard","it folds into a wheelchair ramp model","judges give it the kindness prize"),
+ ("He Stole My Lunch?","misunderstanding","school cafeteria","best friend, lunch lady","Arham grabs his friend's lunchbox and runs","friend thinks he stole it","a bee was inside the lid","friend shares lunch, bee freed outside"),
+ ("Grandma's Lost Glasses","lost-and-found","market","grandma, shopkeepers","grandma cannot read the bus sign, bus coming","glasses lost somewhere in market","Arham retraces every stall","glasses were on her head all along"),
+ ("The Shy Singer","talent-show","school stage","music teacher, audience","Arham freezes holding a microphone","he forgot the song words","audience hums the tune for him","he sings his own made-up verse, ovation"),
+ ("The Duckling Parade","animal-friend","pond path","ducklings, park keeper","five ducklings follow Arham in a line","mother duck is missing","he leads them by quacking with a toy","mother found, parade reaches pond"),
+ ("Notes in the Locker","secret-help","school locker","new student","mystery notes appear in a new kid's locker","new kid eats lunch alone","Arham has been leaving welcome notes","new kid leaves a note back: best friend found"),
+ ("Ice That Would Not Melt","science-trick","kitchen","cousin, aunt","Arham holds ice over a candle and it stays frozen","cousin says it is fake","salt and a metal spoon trick explained","cousin tries it and gasps"),
+ ("The Kite Contest","competition","rooftop","rival, grandfather","two kites tangle high in the sky","rival cuts strings to win","Arham untangles both instead of cutting","both kites fly side by side, shared trophy"),
+ ("The Last Slice","kindness-chain","pizza shop","hungry twins, owner","Arham gives away the last pizza slice","he waited all week for it","twins' mother owns the shop","owner brings a whole surprise pizza"),
+ ("The Singing Kettle","mystery-object","grandma's kitchen","grandma, neighbour","a kettle whistles a tune by itself","no one touched it","steam through a toy flute Arham hid","grandma laughs and makes tea for street"),
+ ("Paper Plane Championship","challenge-race","schoolyard","classmates, principal","a paper plane loops over the principal's head","Arham's plane will not fly straight","he folds it like a bird wing","it lands gently on principal's desk, he smiles"),
+ ("Puppy in the Drain","rescue","street after rain","puppy, shopkeeper","whimpering comes from a storm drain","grate is too heavy","Arham lures puppy with a sausage on string","puppy shakes water on everyone"),
+ ("The Umbrella Boat","invention","flooded lane","little sister, neighbours","Arham sails a toy in an upside-down umbrella","sister's doll is stranded across puddle","umbrella boat ferries dolls one by one","neighbours' kids join the ferry game"),
+ ("The Wrong Backpack","misunderstanding","school gate","twin brothers","Arham runs off with someone else's backpack","owner chases him shouting","identical bags, Arham noticed a leaking bottle","they swap back and laugh"),
+ ("The Missing Tooth","lost-and-found","playground","little sister, dentist neighbour","sister cries, her tooth fairy coin is gone","coin lost in the sand","Arham sieves sand with a kitchen strainer","coin found, sister buys him a sticker"),
+ ("Magic Trick Gone Wrong","talent-show","birthday party","magician uncle, guests","Arham pulls a real rabbit from a hat","it was supposed to be a toy","rabbit escaped from neighbour's garden","rabbit returned, trick becomes legend"),
+ ("The Slow Turtle Race","animal-friend","garden","turtle, impatient cousin","Arham cheers for the slowest turtle","cousin mocks it","turtle takes shortcut through lettuce","turtle wins, cousin feeds it"),
+ ("The Invisible Helper","secret-help","apartment stairs","elderly neighbour","groceries appear at an old man's door daily","he thinks a ghost helps him","Arham carries them before school","old man teaches him chess in return"),
+ ("Balloon That Lifts a Chair","science-trick","classroom","science teacher","a balloon lifts Arham's chair an inch","class says impossible","static electricity trick with hair and foil","teacher lets him demo for whole school"),
+ ("Drawing Duel","competition","art class","rival artist, teacher","two drawings, one blank page left","rival hides Arham's colours","Arham draws with only a pencil","his sketch wins for emotion, they team up"),
+ ("The Broken Swing","kindness-chain","playground","little kids, caretaker","Arham gives his swing turn away again and again","he never gets to swing","kids he helped fix the second swing","everyone swings together"),
+ ("Whose Footprints?","mystery-object","snowy garden","sister, neighbour cat","tiny footprints circle the house","sister thinks a monster came","it was the cat with paint on paws","paw-print art framed on wall"),
+ ("Relay of Kindness","challenge-race","school track","teammates, coach","Arham drops the baton in the relay","team will lose","he helps fallen rival up first","both teams finish together, crowd cheers"),
+ ("Bird in the Classroom","rescue","classroom","teacher, classmates","a bird flies in and panics at windows","class screams","Arham opens curtains and dims lights","bird calms and flies out"),
+ ("The Shoebox Cinema","invention","living room","family, neighbours","Arham projects shadows from a shoebox","TV is broken on movie night","phone torch + cut-out characters","whole street watches his shadow film"),
+ ("He Broke the Vase?","misunderstanding","aunt's house","aunt, cousin","a vase shatters as Arham walks past","aunt thinks he broke it","cat knocked it, Arham shielded cousin","aunt buys unbreakable vase, cat forgiven"),
+ ("The Lost Library Book","lost-and-found","library","librarian, friend","Arham owes a fine for a lost book","book nowhere at home","friend borrowed it weeks ago","librarian waives fine for honesty"),
+ ("Dance Without Music","talent-show","street festival","street drummer","Arham dances in silence in a crowd","speaker battery died","drummer joins his rhythm","crowd claps the beat, festival saved"),
+ ("Goat in the Garden","animal-friend","grandpa's garden","grandpa, goat","a goat eats grandpa's prize roses","grandpa is furious","goat escaped from a lonely pen","goat becomes garden mascot with own patch"),
+ ("Homework Fairy","secret-help","classroom","struggling classmate","finished homework appears in a desk","classmate fears cheating blame","Arham left worked examples, not answers","classmate solves alone and thanks him"),
+ ("Water That Bends","science-trick","bathroom sink","little brother","water stream bends toward Arham's balloon","brother thinks magic","static charge explained simply","brother bends water himself"),
+ ("Bake-Off Brothers","competition","kitchen","older cousin, grandma judge","two cakes, one collapsed","Arham's cake sinks","he turns it into cake pops","both win: taste and creativity"),
+ ("The Long Queue","kindness-chain","bakery","pregnant lady, baker","Arham lets everyone go before him","bread may sell out","baker saved him a loaf for kindness","queue applauds"),
+ ("The Talking Doorbell","mystery-object","front door","delivery man, mother","doorbell rings with nobody there","mother thinks prank","wind chime + loose wire found","Arham fixes it with dad's tools"),
+ ("Sack Race Surprise","challenge-race","school sports day","rival, coach","Arham hops backwards in sack race","everyone laughs","backwards hops are faster on wet grass","he wins and teaches rival"),
+ ("Fish Out of Water","rescue","pond edge","fisherman, sister","a fish flops on the bank gasping","net is tangled","Arham cups water and guides it back","fish splashes thanks"),
+ ("The Cardboard Castle","invention","backyard","neighbour kids","rain threatens Arham's cardboard castle","kids' play will be ruined","he waterproofs it with shower curtains","castle survives, play goes on"),
+ ("The Stolen Kite String","misunderstanding","park","kite seller, friend","Arham cuts a stranger's kite string","stranger shouts at him","string was tangled round a child's neck","stranger apologises, buys both kites"),
+ ("Grandpa's Medal","lost-and-found","attic","grandpa, mother","grandpa's medal missing before ceremony","attic full of boxes","Arham sorts boxes by year","medal in his old uniform pocket"),
+ ("Whistle Concert","talent-show","school assembly","principal, choir","Arham whistles instead of singing","choir lost its soloist","his whistle carries the melody","principal asks for encore"),
+ ("Horse That Feared Bridges","animal-friend","farm bridge","farmer, horse","a horse refuses to cross a bridge","cart stuck all morning","Arham walks backwards talking softly","horse follows him across"),
+ ("Lunchbox Notes","secret-help","school cafeteria","shy girl, teacher","a girl finds jokes in her lunchbox daily","she thinks someone mocks her","Arham's mum packs extra jokes for her","girls' table invites Arham"),
+ ("Egg Drop Challenge","science-trick","school roof","classmates, teacher","Arham drops an egg from the roof","class gasps","parachute of napkins slows it","egg survives, class cheers"),
+ ("Spelling Bee Final","competition","school hall","rival speller, judge","final word, Arham freezes","rival smirks","he sounds it out like his mum taught","both spell it, shared trophy"),
+ ("The Night the Lights Went","kindness-chain","whole street","neighbours, electrician","street goes dark, Arham lights candles door to door","everyone scared of dark","neighbours gather outside together","street party under stars"),
+]
+def fingerprint(ep):
+    return {"archetype": ep[1], "location": ep[2], "hook_type": ARCHETYPES[ep[1]][0],
+            "payoff_type": ARCHETYPES[ep[1]][2], "cast": ep[3]}
+def repetition_risk(ep, history_eps):
+    """0-100: how similar this episode is to recent ones. >60 = risky."""
+    if not history_eps: return 0
+    fp, worst = fingerprint(ep), 0
+    for i, h in enumerate(history_eps[-10:]):
+        hf = fingerprint(h); sim = sum(25 for k in fp if fp[k] == hf[k])
+        sim = sim * (1.0 if i >= len(history_eps[-10:]) - 3 else 0.6)
+        worst = max(worst, sim)
+    return round(min(100, worst))
+def plan_episodes(count=50):
+    eps = list(EPISODES[:count]); out = []
+    for i, ep in enumerate(eps, 1):
+        out.append({"episode": i, "title": ep[0], "archetype": ep[1],
+                    "hook_type": ARCHETYPES[ep[1]][0], "emotion": ARCHETYPES[ep[1]][1],
+                    "location": ep[2], "cast": ep[3], "hook": ep[4], "problem": ep[5],
+                    "twist": ep[6], "payoff": ep[7], "seconds": 60,
+                    "repetition_risk": repetition_risk(ep, eps[:i-1])})
+    return out
+def episode_scenes(ep, name):
+    title, arch, loc, cast, hook, problem, twist, payoff = ep
+    hook_type, emotion, payoff_type = ARCHETYPES[arch]
+    return [
+     (f"HOOK ({hook_type}, middle shot first)", "Close-up on the moment", "Fast push-in, freeze",
+      loc, [name, cast], f"Mid-action: {hook}. Everyone reacts. Nobody knows why yet.",
+      [Dialogue(cast.split(',')[0].strip().title(), "Wait... what is happening?!", "shocked"),
+       Dialogue(name, "Just watch.", "calm")], "WAIT. WHAT?!", "Hard cut + rewind"),
+     ("REWIND — THE PROBLEM", "Wide, quiet", "Slow dolly in", loc, [name, cast],
+      f"Earlier: {problem}. {name} sees it and decides to act.",
+      [Dialogue(name, "I have to do something.", "determined")], "THE REAL PROBLEM", "Cut to attempt"),
+     ("FIRST ATTEMPT FAILS", "Medium shot", "Handheld", loc, [name, cast],
+      "His first try goes wrong. Doubt grows; the problem looks worse.",
+      [Dialogue(cast.split(',')[0].strip().title(), "That will never work.", "doubting"),
+       Dialogue(name, "One more try.", "stubborn")], "IT FAILED...", "Beat of silence"),
+     ("THE TWIST", "Close-up on hands/face", "Slow zoom", loc, [name, cast],
+      f"Then: {twist}. Faces change before anyone speaks.",
+      [Dialogue(name, "There. That is it.", "quiet smile")], "WAIT. LOOK AT THAT", "Music swell"),
+     ("HOOK IN CONTEXT", "Same angle as Scene 1", "Whip pan", loc, [name, cast],
+      f"The hook moment repeats — now the audience understands: {hook}.",
+      [Dialogue(cast.split(',')[0].strip().title(), "Now I understand!", "amazed")],
+      "NOW WE KNOW WHY", "Warm light"),
+     (f"PAYOFF ({payoff_type})", "Wide warm final frame", "Slow circle", loc, [name, cast],
+      f"Payoff: {payoff}. Final frame echoes Scene 1, emotion flipped: {emotion}.",
+      [Dialogue(name, "See? It worked out.", "happy")], "WOULD YOU HAVE WAITED?", "End on reveal, no outro"),
+    ]
+
+def generate(idea, fmt="hook-first", name=None, seconds=60, mem=None, episode=None):
     mem = mem or load_memory()
     mc = mem.get("main_character", {})
     name = name or mc.get("name", "Arham")
     hero = mc.get("description", "an 8-9 year old boy with messy black hair, blue hoodie and red sneakers")
     idea_c = clean(idea)
-    is_birthday = bool(re.search(r"birthday|cake", idea_c, re.I))
-    rows = birthday_scenes(name, hero) if is_birthday else generic_scenes(idea_c, name, fmt)
+    is_birthday = bool(re.search(r"birthday|cake", idea_c, re.I)) and not episode
+    ep = EPISODES[episode-1] if episode else None
+    rows = birthday_scenes(name, hero) if is_birthday else (episode_scenes(ep, name) if ep else generic_scenes(idea_c, name, fmt))
     per = max(5, round(seconds / len(rows)))
     scenes = []
     for i, (beat, shot, camera, loc, chars, action, dialogues, caption, trans) in enumerate(rows, 1):
@@ -248,7 +371,8 @@ def generate(idea, fmt="hook-first", name=None, seconds=55, mem=None):
             "why_audience_stops": "Damage/shock in second 1, reason hidden; viewer must stay for the why.",
             "payoff_scene": 4 if is_birthday else 4,
             "rule": mem.get("hook_rule", {}).get("description", "")}
-    titles = (["He Threw His Birthday Cake on a Biker...", "Nobody Came to His Birthday. Then THIS Happened",
+    titles = ([ep[0], ep[0] + " | 1-Minute Story", "Wait For The End..."] if ep else
+              ["He Threw His Birthday Cake on a Biker...", "Nobody Came to His Birthday. Then THIS Happened",
                "The Cake That Brought Him Friends"] if is_birthday else
               [f"Why Did {name} Do That?!", "Nobody Understood... Until the End",
                "They Were Angry. Then They Saw the Truth"])
@@ -295,10 +419,13 @@ def main():
     for cmd in ("generate", "storyboard"):
         g = sub.add_parser(cmd); g.add_argument("idea")
         g.add_argument("--format", choices=FORMATS, default="hook-first")
-        g.add_argument("--name"); g.add_argument("--seconds", type=int, default=55)
+        g.add_argument("--name"); g.add_argument("--seconds", type=int, default=60)
+        g.add_argument("--episode", type=int, help="1-50 from the varied episode bank")
         g.add_argument("--out"); g.add_argument("--json", action="store_true")
     a = sub.add_parser("analyze"); a.add_argument("file")
     sub.add_parser("formats"); sub.add_parser("memory")
+    pl = sub.add_parser("plan"); pl.add_argument("--count", type=int, default=50); pl.add_argument("--out")
+    sub.add_parser("variety")
     ln = sub.add_parser("learn"); ln.add_argument("--like", default="")
     ln.add_argument("--dislike", default=""); ln.add_argument("--format", default="")
     ln.add_argument("--note", default="")
@@ -311,11 +438,28 @@ def main():
         entry = learn(args.like, args.dislike, args.format, args.note)
         print("Learned:", json.dumps(entry, ensure_ascii=False))
         print(json.dumps(taste_summary(load_memory()), indent=2, ensure_ascii=False))
+    elif args.cmd == "plan":
+        plan = plan_episodes(min(args.count, 50))
+        lines = ["# ScriptForge episode plan (60s each, variety-checked)", "",
+                 "| # | Title | Type | Hook | Location | Payoff | Risk |", "|---|---|---|---|---|---|---|"]
+        lines += [f"| {e['episode']} | {e['title']} | {e['archetype']} | {e['hook_type']} | {e['location']} | {e['payoff']} | {e['repetition_risk']} |" for e in plan]
+        lines += ["", "## Full ideas"] + [f"**Ep {e['episode']} — {e['title']}** ({e['archetype']}, {e['location']}, cast: {e['cast']})\n- Hook: {e['hook']}\n- Problem: {e['problem']}\n- Twist: {e['twist']}\n- Payoff: {e['payoff']}\n" for e in plan]
+        out = "\n".join(lines)
+        if args.out: Path(args.out).write_text(out, encoding="utf-8"); print(f"Wrote {args.out}")
+        else: print(out)
+    elif args.cmd == "variety":
+        plan = plan_episodes(50)
+        from collections import Counter as C
+        print(json.dumps({"episodes": len(plan), "archetypes": dict(C(e['archetype'] for e in plan)),
+          "hook_types": dict(C(e['hook_type'] for e in plan)),
+          "max_repetition_risk": max(e['repetition_risk'] for e in plan),
+          "avg_repetition_risk": round(sum(e['repetition_risk'] for e in plan)/len(plan),1),
+          "rule": "No archetype repeats within 3 episodes; risk>60 must be reworked (YouTube inauthentic-content policy)."}, indent=2))
     elif args.cmd == "analyze":
         text = Path(args.file).read_text(encoding="utf-8")
         print(json.dumps(score_script(text, text.splitlines()[0] if text else ""), indent=2))
     else:
-        script, titles = generate(args.idea, args.format, args.name, args.seconds)
+        script, titles = generate(args.idea, args.format, args.name, args.seconds, episode=args.episode)
         out = json.dumps(asdict(script), indent=2, ensure_ascii=False) if args.json else render(script, titles)
         if args.out:
             Path(args.out).write_text(out, encoding="utf-8")

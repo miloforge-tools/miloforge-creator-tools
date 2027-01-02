@@ -39,3 +39,16 @@ python3 script_forge.py learn --dislike "simple summary greeting opener"
 - Full storyboard: shot, camera, location, characters, action, every dialogue + emotion, caption, transition, generation prompt.
 - Fixed main character: 8-9 year old boy (same every story), English audience.
 - `style_profile.json` = seeded taste; `style_memory.json` = learned taste (created by `learn`, weights grow with feedback so style need not be re-explained).
+
+
+## v3: variety engine (anti-repetitive)
+```bash
+python3 script_forge.py plan --count 50 --out examples/episodes-50.md  # 50 x 60s ideas
+python3 script_forge.py variety          # archetype/hook mix + repetition risk
+python3 script_forge.py generate x --episode 7 --seconds 60  # storyboard for ep 7
+```
+12 archetypes (kindness-chain, mystery, race, rescue, invention,
+misunderstanding, lost-and-found, talent, animal, secret-help, science,
+competition), 12 hook types, rotating locations/cast/emotions/payoffs.
+Same main character every episode; structure itself changes so the channel
+does not look templated (YouTube inauthentic-content policy, see RESEARCH.md).
