@@ -15,6 +15,7 @@ MiloForge is a toolkit for short-form video creators. It runs locally on your ow
 | FacelessForge | Script to faceless vertical Short: synthetic voiceover, title cards or your images, captions |
 | VoiceForge | Commercial voiceover with preset synthetic voices. No voice cloning |
 | SubTranslate | Offline subtitle translation plus light synthetic-voice dubbing |
+| ScriptForge | Viral-pattern script writer for 3D animated cartoon Shorts: hook, timed scenes, dialogues, captions, score |
 
 ## Free and Pro
 
@@ -47,6 +48,7 @@ python3 tools/shortsclipper/shortsclipper.py long.mp4 --out-dir clips/ --clips 3
 python3 tools/facelessforge/facelessforge.py --script script.txt --title "HOOK" -o short.mp4
 python3 tools/voiceforge/voiceforge.py "Your script" -o out.wav
 python3 tools/subtranslate/subtranslate.py subs.srt --from en --to es -o subs.es.srt
+python3 tools/scriptforge/script_forge.py generate "throws paint on an expensive car" --format underdog
 ```
 
 ## Honest limits
